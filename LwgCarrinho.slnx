@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CarrinhoApi/CarrinhoApi.csproj" />
+    <Project Path="src/CarrinhoWeb/CarrinhoWeb.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CarrinhoApi.IntegrationTests/CarrinhoApi.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

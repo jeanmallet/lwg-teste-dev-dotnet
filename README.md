@@ -1,262 +1,232 @@
-# Teste Prático - Dev .NET - Leanwork Group
+# LwgCarrinho — Carrinho de Compras
 
-## Introdução
-Este documento descreve os requisitos de negócio e técnicos para o teste prático destinado a Programadores .NET que desejam ingressar na Leanwork Group como desenvolvedores de aplicações Web focadas em Ecommerce. O teste consiste na criação de uma aplicação para gerenciamento de carrinho de compras, tal como é em um Ecommerce onde é possível adicionar, remover e atualizar itens durante a compra.
+Aplicação de gerenciamento de carrinho de compras desenvolvida como teste prático para vaga de Desenvolvedor .NET. Backend em **ASP.NET Minimal API (.NET 10)** sobre **SQL Server / Dapper**, frontend em **Razor Pages + Bootstrap + JavaScript**, tudo orquestrado por **docker-compose**.
 
-## !!! IMPORTANTE !!!
-Essa página contém TODAS as instruções de como o teste deve ser realizado, quais tecnologias utilizar e como deve ser entregue. Portanto, leia tudo com calma e mais de uma vez se for necessário!
+A arquitetura segue **Vertical Slices + REPR** (Request → Endpoint → Pipeline → Response): cada feature (`ObterCarrinho`, `AdicionarItem`, `RemoverItem`, `AtualizarItem`) é um diretório auto-contido com seu handler, DTOs e validador.
 
-# Parte #1 - Criar uma API REST de gestão de Carrinho de Compras
+```
+┌──────────────────────────────────────┐
+│          docker-compose.yml          │
+│                                      │
+│  ┌────────────┐   ┌────────────────┐ │
+│  │ CarrinhoWeb│   │  CarrinhoApi   │ │
+│  │ Razor Pages│──▶│  Minimal API   │ │
+│  │  :8080     │   │    :5000       │ │
+│  └────────────┘   └───────┬────────┘ │
+│                           │ Dapper   │
+│                   ┌───────▼────────┐ │
+│                   │   SQL Server   │ │
+│                   │    :1433       │ │
+│                   └────────────────┘ │
+└──────────────────────────────────────┘
+```
 
-## Objetivos
-O objetivo deste teste é avaliar a capacidade do candidato em:
-- Desenvolver uma API REST utilizando o framework web ASP.NET.
-- Implementar endpoints para gestão de um carrinho de compras.
-- Manipular dados utilizando Dapper com SQL Server.
-- Aplicar boas práticas de desenvolvimento, incluindo organização de código, clareza e eficiência.
+---
 
-## Requisitos de Negócio
+## Pré-requisitos
 
-### Endpoints da API REST
-1. **Obter Carrinho**
-   - **Método HTTP**: GET
-   - **URL**: `/api/carrinho`
-   - **Descrição**: Retorna o carrinho com seus totais e itens.
-   - **Resposta**:
-     ```json
-     {
-       "itens": [
-         {
-           "id": 1,
-           "nomeProduto": "Produto A",
-           "quantidade": 2,
-           "precoUnitario": 50.00,
-           "precoTotal": 100.00
-         },
-         ...
-       ],
-       "totalItens": 5,
-       "valorTotal": 250.00
-     }
-     ```
+| Para rodar com Docker | Para rodar localmente (sem container das apps) |
+|---|---|
+| Docker Desktop (ou Engine) com `docker compose` | .NET 10 SDK (`dotnet --version` ≥ 10.0) |
+| Portas livres: **1433, 5000, 8080** | Docker para subir o SQL Server, ou SQL Server local |
 
-2. **Adicionar Item**
-   - **Método HTTP**: POST
-   - **URL**: `/api/carrinho`
-   - **Descrição**: Adiciona um novo item ao carrinho.
-   - **Corpo da Requisição**:
-     ```json
-     {
-       "nomeProduto": "Produto B",
-       "quantidade": 1,
-       "precoUnitario": 30.00
-     }
-     ```
-   - **Resposta**: 
-     ```json
-     {
-       "mensagem": "Item adicionado com sucesso",
-       "item": {
-         "id": 2,
-         "nomeProduto": "Produto B",
-         "quantidade": 1,
-         "precoUnitario": 30.00,
-         "precoTotal": 30.00
-       }
-     }
-     ```
+> Imagem do SQL Server (`mcr.microsoft.com/mssql/server:2022-latest`) baixa ~700MB no primeiro `up`.
 
-3. **Remover Item**
-   - **Método HTTP**: DELETE
-   - **URL**: `/api/carrinho/{id}`
-   - **Descrição**: Remove um item do carrinho pelo ID.
-   - **Resposta**:
-     ```json
-     {
-       "mensagem": "Item removido com sucesso"
-     }
-     ```
+---
 
-4. **Atualizar Quantidade de Item**
-   - **Método HTTP**: PUT
-   - **URL**: `/api/carrinho/{id}`
-   - **Descrição**: Atualiza a quantidade de um item no carrinho.
-   - **Corpo da Requisição**:
-     ```json
-     {
-       "quantidade": 3
-     }
-     ```
-   - **Resposta**:
-     ```json
-     {
-       "mensagem": "Quantidade atualizada com sucesso",
-       "item": {
-         "id": 1,
-         "nomeProduto": "Produto A",
-         "quantidade": 3,
-         "precoUnitario": 50.00,
-         "precoTotal": 150.00
-       }
-     }
-     ```
+## Quick start: `docker compose up`
 
-## Requisitos Técnicos
+```bash
+docker compose up -d --build
+```
 
-### Backend
-- **ASP.NET**: O desenvolvimento deve ser realizado utilizando o framework web da Microsoft.
-- **Banco de Dados**: SQL Server deve ser utilizado para armazenamento dos dados do carrinho.
-  - **Dapper**: Deve ser utilizado a biblioteca Dapper para acesso aos dados, garantindo manipulação direta do SQL.
-- **Modelo de Dados**:
-   - **Carrinho**
-     - Itens (coleção de ItemCarrinho)
-     - TotalItens (int, calculado com a com a soma da Quantidade dos Itens)
-     - ValorTotal (decimal, calculado com a soma do PrecoTotal dos Itens)
-   - **ItemCarrinho**
-     - Id (int ou guid)
-     - Produto (string)
-     - Quantidade (int)
-     - PrecoUnitario (decimal)
-     - PrecoTotal (decimal, calculado como Quantidade * PreçoUnitario)
+Aguarde os serviços ficarem saudáveis (o SQL Server tem `healthcheck` e a API só inicia depois). Em seguida abra:
 
-### Funcionalidades Específicas
-1. **Gerenciamento do Carrinho**:
-   - Adicionar itens ao carrinho
-   - Remover itens do carrinho
-   - Atualizar quantidades de itens no carrinho
-2. **Persistência de Dados**: Os dados do carrinho devem ser persistidos no banco de dados SQL Server.
+- **Frontend (carrinho):** http://localhost:8080
+- **API REST:** http://localhost:5000/api/carrinho
+- **OpenAPI (dev only):** http://localhost:5000/openapi/v1.json (apenas se o env `ASPNETCORE_ENVIRONMENT=Development`)
 
-### Estrutura de Tabelas
-- Os dados do carrinho devem ser armazenadas em 2 tabelas: Carrinhos e Carrinho_Itens.
-- Criar uma pasta chamada 'SQL' e armazenar todos scripts (Tabelas, Procedures, Views, etc) dentro do projeto.
-- Pode utilizar um banco de dados local, via docker, em nuvem e etc, desde que não esqueça de versionar os scripts SQL junto com o projeto para criarmos a mesma estrutura para validarmos ao avaliar o teste.
+O `DatabaseInitializer` é executado na subida da API e:
+1. Espera o SQL Server responder (30 tentativas × 2s, retry sem crashar).
+2. Cria a database `LwgCarrinho` se não existir.
+3. Executa todos os scripts em ordem alfabética sob `src/CarrinhoApi/SQL/` (idempotentes).
+4. Garante 1 row em `Carrinhos` (o "singleton" do escopo do teste).
 
-## Resultado Final
+Para derrubar tudo (sem perder dados):
 
-## Esperado
-- A API REST deve estar completamente funcional, permitindo a gestão de um carrinho de compras através dos endpoints especificados.
-- Deve ser realizado todas validações necessários desde a obrigatoriedade das informações ao adicionar um item ao carrinho, excluir um item que não existe, etc.
+```bash
+docker compose stop
+```
 
-## Desejável
-- Implementar a aplicação utilizando uma arquitetura em camadas (camada de apresentação, camada de aplicação, camada de domínio, camada de infraestrutura).
-- Implementar testes unitários e/ou de integração para garantir a qualidade do código e a funcionalidade da API.
+Para limpar completamente (incluindo o volume do SQL Server):
 
-# Parte #2 - Criar uma interface visual para manipular o Carrinho de Compras
+```bash
+docker compose down -v
+```
 
-## Objetivos
+---
 
-O objetivo deste teste é avaliar a capacidade do candidato em:
-- Desenvolver uma aplicação web utilizando ASP.NET MVC ou Razor Pages.
-- Consumir a API criada na Parte #1 utilizando JavaScript ou uma biblioteca auxiliar (jQuery, Angular, etc).
-- Implementar uma interface de usuário dinâmica com HTML, CSS e JavaScript.
-- Aplicar boas práticas de desenvolvimento, incluindo organização de código, clareza e eficiência.
+## Endpoints REST
 
-## Requisitos de Negócio
+Base URL: `http://localhost:5000`. Todas as respostas (sucesso e erro) são JSON. Erros sempre incluem o campo `mensagem`.
 
-### Funcionalidades
+### `GET /api/carrinho`
 
-1. **Página do Carrinho de Compras**:
-   - A página deve exibir uma tabela HTML com os seguintes campos para cada item no carrinho:
-     - Nome do Produto
-     - Quantidade
-     - Preço Unitário
-     - Preço Total (Quantidade x Preço Unitário)
-     - Botão para Excluir o Item
+Retorna o carrinho atual.
 
-2. **Adicionar Item ao Carrinho**:
-   - Deve haver um botão "Adicionar Item", que ao ser clicado, exibe um modal com os seguintes campos:
-     - Nome do Produto
-     - Preço Unitário
-     - Quantidade
-     - Botão para Adicionar o Produto ao Carrinho
-   - **Validações**:
-     - Nome do Produto não pode estar vazio.
-     - Preço Unitário deve ser um valor positivo.
-     - Quantidade deve ser um valor inteiro positivo.
+```bash
+curl http://localhost:5000/api/carrinho
+```
 
-3. **Remover Item do Carrinho**:
-   - Cada linha do item no carrinho deve ter um botão "Excluir" para remover o item.
+```json
+{
+  "itens": [
+    { "id": 1, "nomeProduto": "Produto A", "quantidade": 2, "precoUnitario": 50.00, "precoTotal": 100.00 }
+  ],
+  "totalItens": 2,
+  "valorTotal": 100.00
+}
+```
 
-4. **Alterar Quantidade de Item**:
-   - Cada linha do item no carrinho deve ter um campo ou dropdown para alterar a quantidade do item.
+### `POST /api/carrinho`
 
-### Integração com a API REST
+Adiciona um item.
 
-A integração com a API REST deve ser realizada diretamente pelo Front End usando JavaScript puro ou qualquer biblioteca de preferência que pode auxiliar no desenvolvimento e produtividade (como por exemplo o jQuery). Abaixo estão os endpoints que devem ser consumidos:
+```bash
+curl -X POST http://localhost:5000/api/carrinho \
+  -H "Content-Type: application/json" \
+  -d '{"nomeProduto":"Produto A","quantidade":2,"precoUnitario":50.00}'
+```
 
-- **Obter Carrinho**: `GET /api/carrinho`
-- **Adicionar Item**: `POST /api/carrinho`
-- **Remover Item**: `DELETE /api/carrinho/{id}`
-- **Atualizar Quantidade de Item**: `PUT /api/carrinho/{id}`
+**201 Created**
 
-## Requisitos Técnicos
+```json
+{
+  "mensagem": "Item adicionado com sucesso",
+  "item": { "id": 1, "nomeProduto": "Produto A", "quantidade": 2, "precoUnitario": 50.00, "precoTotal": 100.00 }
+}
+```
 
-### Backend
-- **ASP.NET MVC ou Razor Pages**: O desenvolvimento deve ser realizado utilizando uma dessas tecnologias.
+Validações (retornam **400** com `{ "mensagem": "..." }`):
+- `nomeProduto` obrigatório / não vazio
+- `quantidade` ≥ 1
+- `precoUnitario` > 0
 
-### Frontend
-- **HTML/CSS**: Utilizar Bootstrap para o layout.
-- **JavaScript**: Utilizar JavaScript puro ou qualquer biblioteca de preferência (como jQuery) para interação com a API.
+### `PUT /api/carrinho/{id}`
 
-## Resultado Final
+Atualiza a quantidade do item.
 
-### Esperado
-- A aplicação deve consumir a API REST corretamente.
-- Deve ser possível adicionar, remover e atualizar a quantidade dos itens no carrinho.
-- A interface deve ser responsiva e intuitiva.
+```bash
+curl -X PUT http://localhost:5000/api/carrinho/1 \
+  -H "Content-Type: application/json" \
+  -d '{"quantidade":3}'
+```
 
-### Desejável
-- Implementar a aplicação utilizando uma arquitetura em camadas (camada de apresentação, camada de aplicação, camada de domínio, camada de infraestrutura).
-- Implementar testes unitários e/ou de integração para garantir a qualidade do código e a funcionalidade da API.
+**200 OK** com o item atualizado e `precoTotal` recalculado. **404** se o id não existe. **400** se `quantidade` < 1.
 
-# Passo a Passo para Realização do Teste
+### `DELETE /api/carrinho/{id}`
 
-1. **Criar um Fork**
-   - Acesse o repositório fornecido no GitHub.
-   - Clique no botão "Fork" no canto superior direito da página para criar uma cópia do repositório no seu GitHub.
+Remove o item. **200** se removeu, **404** se não existe.
 
-2. **Clonar o Repositório Fork**
-   - Clone o repositório forkado para sua máquina local.
-   ```bash
-   git clone https://github.com/seu-usuario/nome-do-repositorio.git
-   ```
-   - Navegue até o diretório do repositório clonado.
-   ```bash
-   cd nome-do-repositorio
-   ```
+```bash
+curl -X DELETE http://localhost:5000/api/carrinho/1
+```
 
-3. **Criar a Estrutura do Projeto**
-   - Crie uma pasta chamada `src` dentro do diretório do repositório clonado.
-   ```bash
-   mkdir src
-   ```
+---
 
-4. **Desenvolver o Projeto**
-   - Dentro da pasta `src`, desenvolva a aplicação conforme os requisitos descritos anteriormente.
+## Rodando localmente (sem container das apps)
 
-5. **Subir o Projeto para o Repositório**
-   - Adicione todos os arquivos do projeto à área de staging do Git.
-   ```bash
-   git add .
-   ```
-   - Faça um commit das alterações.
-   ```bash
-   git commit -m "Desenvolvimento do projeto do carrinho de compras"
-   ```
-   - Envie o commit para o repositório remoto.
-   ```bash
-   git push origin main
-   ```
+Útil para desenvolvimento com hot reload, profiling etc.
 
-6. **Enviar Notificação de Conclusão**
-   - Ao finalizar o desenvolvimento e subir todo o projeto no repositório, envie um email para `testes@leanwork.com.br` com as seguintes informações:
-     - Seu nome completo.
-     - O link para o repositório do GitHub com o projeto desenvolvido.
-     - Qualquer outra informação que julgar relevante.
+```bash
+# 1. Sobe só o SQL Server (a senha está no docker-compose)
+docker compose up -d sqlserver
 
-## Considerações Finais
-- Certifique-se de que todos os arquivos necessários para a execução do projeto estão incluídos no repositório.
-- Inclua um arquivo `README.md` com instruções detalhadas para configuração do ambiente e execução do projeto.
-- Garanta que o código esteja bem organizado e documentado conforme as boas práticas de desenvolvimento.
+# 2. Em terminais separados:
+dotnet run --project src/CarrinhoApi --launch-profile http   # → :5031
+dotnet run --project src/CarrinhoWeb --launch-profile http   # → :5047
+```
 
-Boa sorte!
+Em dev a API escuta em `http://localhost:5031`. O `CarrinhoWeb` lê `ApiBaseUrl` do `appsettings.Development.json`, que já aponta para essa porta. A política CORS local aceita `localhost:5047` (HTTP) e `localhost:7151` (HTTPS) — adicione mais em `appsettings.Development.json` se necessário.
+
+---
+
+## Rodando os testes
+
+```bash
+# 1. SQL Server rodando (compose ou instância local em localhost:1433)
+docker compose up -d sqlserver
+
+# 2. Suite completa (13 testes de integração via WebApplicationFactory)
+dotnet test
+```
+
+A `CarrinhoApiFactory` cria uma database efêmera `LwgCarrinho_Test_<guid>` por execução (mesma instância do SQL Server) e dropa no final via `SET SINGLE_USER WITH ROLLBACK IMMEDIATE`. Os testes rodam sob uma collection xUnit serial para evitar interferência.
+
+| Slice | Critérios cobertos | Testes |
+|---|---|---|
+| ObterCarrinho | AC-1.1, AC-1.2 | 2 |
+| AdicionarItem | AC-2.1 – AC-2.5 (com `[Theory]` para `precoUnitario` 0 e negativo) | 6 |
+| RemoverItem | AC-3.1, AC-3.2 | 2 |
+| AtualizarItem | AC-4.1 – AC-4.3 | 3 |
+
+---
+
+## Estrutura do projeto
+
+```
+.
+├── docker-compose.yml          # SQL Server + CarrinhoApi + CarrinhoWeb
+├── LwgCarrinho.slnx            # Solution (formato XML, padrão no .NET 10)
+├── src/
+│   ├── CarrinhoApi/            # Minimal API + Dapper + FluentValidation
+│   │   ├── Features/           # Vertical Slices (1 pasta por feature)
+│   │   │   ├── Shared/         #   Record ItemCarrinho compartilhado
+│   │   │   ├── ObterCarrinho/  #   GET  /api/carrinho
+│   │   │   ├── AdicionarItem/  #   POST /api/carrinho
+│   │   │   ├── RemoverItem/    #   DELETE /api/carrinho/{id}
+│   │   │   ├── AtualizarItem/  #   PUT  /api/carrinho/{id}
+│   │   │   └── FeaturesExtensions.cs   # AddCarrinhoFeatures + MapCarrinhoEndpoints
+│   │   ├── Infrastructure/
+│   │   │   ├── Database/       # SqlConnectionFactory + DatabaseInitializer
+│   │   │   ├── Endpoints/      # JsonErrorMiddleware + helpers Mensagem
+│   │   │   └── Validation/     # ValidationExtensions (IValidator → 400 JSON)
+│   │   ├── SQL/                # Scripts DDL/seed (copiados para output)
+│   │   ├── appsettings.json
+│   │   ├── Dockerfile
+│   │   └── Program.cs
+│   └── CarrinhoWeb/            # Razor Pages + Bootstrap + carrinho.js
+│       ├── Pages/Carrinho/Index.cshtml(.cs)  # Tabela + modal
+│       ├── wwwroot/js/carrinho.js            # fetch + debounce + render
+│       ├── appsettings.json    # ApiBaseUrl
+│       ├── Dockerfile
+│       └── Program.cs
+└── tests/
+    └── CarrinhoApi.IntegrationTests/
+        ├── CarrinhoApiFactory.cs       # WebApplicationFactory + DB efêmera
+        ├── CarrinhoDbCollection.cs     # xUnit collection serial
+        └── Features/                   # 1 arquivo de teste por slice
+```
+
+---
+
+## Scripts SQL (`src/CarrinhoApi/SQL/`)
+
+Todos idempotentes — podem ser re-executados sem efeito colateral. Marcados como `<Content CopyToOutputDirectory="PreserveNewest">` no `.csproj`, então são publicados junto com a app e lidos pelo `DatabaseInitializer` em runtime.
+
+| Arquivo | O que faz |
+|---|---|
+| `001_create_tables.sql` | Cria `Carrinhos` e `Carrinho_Itens` (com FK, CHECK constraints e índice em `CarrinhoId`) — guardadas por `IF OBJECT_ID IS NULL` |
+| `002_seed_carrinho.sql` | `INSERT INTO Carrinhos DEFAULT VALUES` se a tabela está vazia (carrinho singleton) |
+
+Para adicionar novas migrations, basta criar `003_*.sql` no diretório — a ordem alfabética garante a sequência.
+
+---
+
+## Notas de design
+
+- **Singleton de carrinho.** O escopo do teste prevê um único carrinho global (sem auth). Em produção real haveria `userId`/`sessionId`. O `AdicionarItemHandler` amarra o item ao carrinho via subselect `(SELECT TOP 1 Id FROM Carrinhos ORDER BY Id)`, então a transição para multi-usuário é localizada.
+- **Preço total nunca persistido.** `PrecoTotal = Quantidade × PrecoUnitario` é uma propriedade computada do record `ItemCarrinho`. Todos os números trafegam como `decimal`/`DECIMAL(18,2)` — nunca `double`/`float` — para evitar erros de ponto flutuante.
+- **Erros sempre como JSON.** O middleware `UseJsonErrors` (em `Infrastructure/Endpoints/JsonErrorMiddleware.cs`) intercepta 5xx não tratados e respostas 4xx vazias (rota inexistente, método não permitido) e devolve `{ "mensagem": "..." }`. Erros de validação e 404 de domínio já saem no formato correto direto dos handlers.
+- **CORS.** Configurável via `Cors:AllowedOrigins` (lista). Em prod (compose) `Cors__AllowedOrigins__0=http://localhost:8080`. Em dev usa defaults locais.
+- **OUTPUT INSERTED em INSERT/UPDATE.** POST e PUT devolvem a linha modificada em uma única ida ao banco, eliminando round-trip extra e race conditions.
