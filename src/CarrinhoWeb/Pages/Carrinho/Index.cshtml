@@ -1,0 +1,91 @@
+@page
+@model CarrinhoWeb.Pages.Carrinho.IndexModel
+@{
+    ViewData["Title"] = "Carrinho de Compras";
+}
+
+<script>
+    // Configuração injetada pelo servidor — única dependência do JS quanto ao backend.
+    window.__apiBase = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ApiBaseUrl));
+</script>
+
+<div class="d-flex flex-wrap align-items-center justify-content-between mb-3 gap-2">
+    <h1 class="h3 mb-0">Carrinho de Compras</h1>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalAdicionarItem">
+        <i class="bi bi-plus-lg"></i> Adicionar Item
+    </button>
+</div>
+
+<div id="alerta" class="alert alert-danger d-none" role="alert"></div>
+
+<div class="table-responsive">
+    <table class="table align-middle table-hover">
+        <thead class="table-light">
+            <tr>
+                <th scope="col">Nome do Produto</th>
+                <th scope="col" style="width: 8rem;">Quantidade</th>
+                <th scope="col" class="text-end" style="width: 8rem;">Preço Unitário</th>
+                <th scope="col" class="text-end" style="width: 8rem;">Preço Total</th>
+                <th scope="col" style="width: 6rem;"></th>
+            </tr>
+        </thead>
+        <tbody id="tbody-itens">
+            <!-- Linhas renderizadas pelo carrinho.js -->
+        </tbody>
+        <tfoot>
+            <tr id="linha-vazia" class="d-none">
+                <td colspan="5" class="text-center text-muted py-4">Carrinho vazio.</td>
+            </tr>
+            <tr class="table-light fw-semibold">
+                <td>Totais</td>
+                <td><span id="total-itens">0</span> itens</td>
+                <td></td>
+                <td class="text-end">R$ <span id="valor-total">0,00</span></td>
+                <td></td>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+
+<!-- Modal: Adicionar Item -->
+<div class="modal fade" id="modalAdicionarItem" tabindex="-1" aria-labelledby="modalAdicionarItemLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="form-adicionar-item" novalidate>
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalAdicionarItemLabel">Adicionar Item</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="input-nome-produto" class="form-label">Nome do Produto</label>
+                        <input type="text" class="form-control" id="input-nome-produto" name="nomeProduto" required maxlength="200" />
+                        <div class="invalid-feedback">Informe o nome do produto.</div>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-7">
+                            <label for="input-preco-unitario" class="form-label">Preço Unitário (R$)</label>
+                            <input type="number" class="form-control" id="input-preco-unitario" name="precoUnitario"
+                                   required step="0.01" min="0.01" inputmode="decimal" />
+                            <div class="invalid-feedback">Preço deve ser maior que zero.</div>
+                        </div>
+                        <div class="col-12 col-sm-5">
+                            <label for="input-quantidade" class="form-label">Quantidade</label>
+                            <input type="number" class="form-control" id="input-quantidade" name="quantidade"
+                                   required step="1" min="1" value="1" inputmode="numeric" />
+                            <div class="invalid-feedback">Quantidade deve ser ≥ 1.</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Adicionar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/carrinho.js" asp-append-version="true"></script>
+}

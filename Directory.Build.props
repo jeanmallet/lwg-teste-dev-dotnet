@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <!--
+      Força o C# compiler a ler arquivos-fonte como UTF-8 mesmo quando o locale
+      do sistema/container não está definido como UTF-8. Sem isto, strings com
+      acentos saem com bytes UTF-8 reinterpretados como Latin-1.
+    -->
+    <CodePage>65001</CodePage>
+  </PropertyGroup>
+</Project>

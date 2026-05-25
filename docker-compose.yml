@@ -1,0 +1,54 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: lwg-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "P4s5w0rd123"
+      MSSQL_PID: "Developer"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  carrinho-api:
+    build:
+      context: .
+      dockerfile: src/CarrinhoApi/Dockerfile
+    container_name: lwg-carrinho-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:5000
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=LwgCarrinho;User Id=sa;Password=P4s5w0rd123;TrustServerCertificate=True;Encrypt=False"
+      # Origem do browser que carrega o CarrinhoWeb (porta publicada do serviço carrinho-web).
+      Cors__AllowedOrigins__0: "http://localhost:8080"
+    ports:
+      - "5000:5000"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+  carrinho-web:
+    build:
+      context: .
+      dockerfile: src/CarrinhoWeb/Dockerfile
+    container_name: lwg-carrinho-web
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      # Browser-reachable: o JS no navegador acessa a API via porta publicada no host,
+      # não via DNS interno do compose.
+      ApiBaseUrl: "http://localhost:5000"
+    ports:
+      - "8080:8080"
+    depends_on:
+      - carrinho-api
+
+volumes:
+  sqlserver-data:
